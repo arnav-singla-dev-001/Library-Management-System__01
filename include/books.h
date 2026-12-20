@@ -9,9 +9,13 @@ class Book
 public:
     Book();
     Book(int r, char n[], char a[], int p);
-
+    
     static void header();
     void display();
+    int getId() const
+    {
+        return id;
+    }
 
     friend void display_b(int t3);
     friend int search_b(int target);
