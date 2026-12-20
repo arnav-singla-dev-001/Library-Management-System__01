@@ -1,0 +1,18 @@
+﻿# Compiled files
+*.exe
+*.o
+*.obj
+
+# Application data
+*.dat
+
+# VS Code settings
+.vscode/
+
+# Build directories
+build/
+cmake-build-*/
+
+# System files
+.DS_Store
+Thumbs.db
