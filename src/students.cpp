@@ -8,7 +8,7 @@
 
 using namespace std;
 
-#include "student.h"
+#include "../include/student.h"
 
 int main()
 {

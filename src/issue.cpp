@@ -8,11 +8,11 @@
 
 using namespace std;
 
-#include "library.h"
+#include "../include/issue.h"
 
 int main()
 {
-    final_menu();
+    issue_menu();
 
     return 0;
 }
