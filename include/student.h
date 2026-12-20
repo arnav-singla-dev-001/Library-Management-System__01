@@ -13,6 +13,11 @@ public:
     static void header();
     void display();
 
+    int getRoll() const
+    {
+        return roll;
+    }
+
     friend void display_s(int t3);
     friend int search_s(int target);
     friend void dlt_s(int trgt);

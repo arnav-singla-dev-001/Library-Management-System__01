@@ -1,4 +1,5 @@
 #include "../include/student.h"
+#include "../include/student_service.h"
 
 #include <iostream>
 #include <fstream>
@@ -26,7 +27,7 @@ Student::Student(int r, char n[], char c[])
 
 void Student::header()
 {
-    cout << left << setw(20) << "Roll NO" 
+    cout << left << setw(20) << "Roll NO"
          << setw(20) << "Name"
          << setw(20) << "Class" << "\n";
 }
@@ -40,220 +41,115 @@ void Student::display()
 
 void displayAll()
 {
-    Student s;
-    ifstream fin("Student.dat", ios::binary);
+    vector<Student> students = StudentService::getAllStudents();
 
-    int found = 0;
-
-    while (fin.read((char *)&s, sizeof(s)))
-    {
-        if (found == 0)
-        {
-            Student::header();
-            found = 1;
-        }
-
-        s.display();
-    }
-
-    if (found == 0)
+    if (students.empty())
     {
         cout << "\nNo student records found.\n";
+        return;
     }
 
-    fin.close();
+    Student::header();
+
+    for (Student s : students)
+    {
+        s.display();
+    }
 }
 
 void display_s(int t3)
 {
-    int found = 0;
-    Student s1;
+    Student s;
 
-    ifstream fin("Student.dat", ios::binary);
-
-    while (fin.read((char *)&s1, sizeof(s1)))
+    if (StudentService::findStudent(t3, s))
     {
-        if (s1.roll == t3)
-        {
-            cout << "\nRecord Found\n\n";
-            found = 1;
-            Student::header();
-            s1.display();
-            break;
-        }
+        cout << "\nRecord Found\n\n";
+        Student::header();
+        s.display();
     }
-
-    if (found == 0)
+    else
     {
-        cout << "NO RECORD FOUND !!! ";
+        cout << "NO RECORD FOUND !!!";
     }
-
-    fin.close();
 }
 
 int search_s(int target)
 {
-    Student s1;
+    Student s;
 
-    ifstream fin("Student.dat", ios::binary);
-
-    while (fin.read((char *)&s1, sizeof(s1)))
-    {
-        if (s1.roll == target)
-        {
-            fin.close();
-            return 1;
-        }
-    }
-
-    fin.close();
-
-    return 0;
+    return StudentService::findStudent(target, s) ? 1 : 0;
 }
 
 void dlt_s(int trgt)
 {
-    try
+    if (StudentService::deleteStudent(trgt))
     {
-        if (search_s(trgt) != 1)
-        {
-            throw "Roll Number not found!";
-        }
-
-        Student s1;
-
-        ifstream fin("Student.dat", ios::binary);
-        ofstream fout("5.dat", ios::binary);
-
-        while (fin.read((char *)&s1, sizeof(s1)))
-        {
-            if (s1.roll != trgt)
-            {
-                fout.write((char *)&s1, sizeof(s1));
-            }
-        }
-
-        fin.close();
-        fout.close();
-
-        Student::header();
-        ifstream fin1("5.dat", ios::binary);
-        while (fin1.read((char *)&s1, sizeof(s1)))
-        {
-            s1.display();
-        }
-        fin1.close();
-
-        remove("Student.dat");
-        rename("5.dat", "Student.dat");
+        cout << "\nRecord deleted successfully!\n";
+        displayAll();
     }
-
-    catch (const char *e)
+    else
     {
-        cout << "ERROR : " << e << endl;
+        cout << "\nERROR: Student not found or could not be deleted.\n";
     }
 }
 
 void update_s(int t1)
 {
+    Student existing;
 
-    try
+    if (!StudentService::findStudent(t1, existing))
     {
-        int found = search_s(t1);
-
-        if (found != 1)
-        {
-            throw "Roll Number not found!";
-        }
-
-        Student s1;
-        char nname[20];
-
-        ifstream fin("Student.dat", ios::binary);
-        ofstream fout("6.dat", ios::binary);
-
-        cout << "Enter New Name : ";
-        cin >> nname;
-
-        while (fin.read((char *)&s1, sizeof(s1)))
-        {
-            if (s1.roll == t1)
-            {
-                strcpy(s1.name, nname);
-                cout << "Record Updated Successfully.\n";
-            }
-            fout.write((char *)&s1, sizeof(s1));
-        }
-        fout.close();
-        fin.close();
-
-        Student::header();
-        ifstream fin2("6.dat", ios::binary);
-        while (fin2.read((char *)&s1, sizeof(s1)))
-        {
-            s1.display();
-        }
-        fin2.close();
-
-        remove("Student.dat");
-        rename("6.dat", "Student.dat");
+        cout << "\nERROR: Student not found!\n";
+        return;
     }
-    catch (const char *exp)
+
+    char nname[20], ncls[30];
+
+    cout << "Enter New Name: ";
+    cin.width(sizeof(nname));
+    cin >> nname;
+
+    cout << "Enter New Class: ";
+    cin.width(sizeof(ncls));
+    cin >> ncls;
+
+    Student updatedStudent(t1, nname, ncls);
+
+    if (StudentService::updateStudent(t1, updatedStudent))
     {
-        cout << "ERROR : " << exp << endl;
+        cout << "\nRecord Updated Successfully.\n\n";
+        displayAll();
+    }
+    else
+    {
+        cout << "\nERROR: Could not update student.\n";
     }
 }
 
 void insert_s(int t2)
 {
-    Student s1;
-    try
+    char n[20], c[30];
+
+    cout << "\nINSERT NEW RECORD\n";
+
+    cout << "Enter Student Name: ";
+    cin.width(sizeof(n));
+    cin >> n;
+
+    cout << "Enter Class: ";
+    cin.width(sizeof(c));
+    cin >> c;
+
+    Student newStudent(t2, n, c);
+
+    if (StudentService::addStudent(newStudent))
     {
-        if (search_s(t2))
-        {
-            throw "Student with Roll No already exists!\n";
-        }
-
-        char n[20], c[30];
-
-        cout << "\nINSERT NEW RECORD\n";
-
-        cout << "Enter Name: ";
-        cin >> n;
-        cout << "Enter Class: ";
-        cin >> c;
-
-        Student ns(t2, n, c);
-
-        ifstream fin2("Student.dat", ios::binary);
-        ofstream fout("7.dat", ios::binary);
-
-        while (fin2.read((char *)&s1, sizeof(s1)))
-        {
-            fout.write((char *)&s1, sizeof(s1));
-        }
-
-        fout.write((char *)&ns, sizeof(ns));
-
-        fin2.close();
-        fout.close();
-
-        cout << "Record inserted successfully!\n";
-
-        Student::header();
-        ifstream fin3("7.dat", ios::binary);
-        while (fin3.read((char *)&ns, sizeof(ns)))
-        {
-            ns.display();
-        }
-        fin3.close();
-
-        remove("Student.dat");
-        rename("7.dat", "Student.dat");
+        cout << "\nRecord inserted successfully!\n";
+        displayAll();
     }
-    catch (const char *ex)
+    else
     {
-        cout << "ERROR : " << ex << endl;
+        cout << "\nERROR: Student could not be inserted.\n";
     }
 }
 
@@ -378,8 +274,14 @@ void student_menu()
             break;
 
         case 5:
-
             roll = num_s("Enter new Roll no to insert: ");
+
+            if (search_s(roll))
+            {
+                cout << "\nERROR: This Roll Number already exists!\n";
+                break;
+            }
+
             insert_s(roll);
             break;
 
