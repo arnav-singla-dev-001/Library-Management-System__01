@@ -4,6 +4,21 @@
 #include <cstdio>
 
 using namespace std;
+static bool replaceStudentFile()
+{
+    if (std::rename("Student.dat", "Student_backup.dat") != 0)
+        return false;
+
+    if (std::rename("Student_temp.dat", "Student.dat") != 0)
+    {
+        std::rename("Student_backup.dat", "Student.dat");
+        return false;
+    }
+
+    std::remove("Student_backup.dat");
+
+    return true;
+}
 
 vector<Student> StudentRepository::getAll()
 {
@@ -11,6 +26,9 @@ vector<Student> StudentRepository::getAll()
     Student s;
 
     ifstream fin("Student.dat", ios::binary);
+
+    if (!fin)
+        return students;
 
     while (fin.read((char *)&s, sizeof(s)))
     {
@@ -26,7 +44,7 @@ bool StudentRepository::findByRoll(int roll, Student &result)
 {
     vector<Student> students = getAll();
 
-    for (Student s : students)
+    for (const Student &s : students)
     {
         if (s.getRoll() == roll)
         {
@@ -54,43 +72,60 @@ bool StudentRepository::add(const Student &student)
         return false;
     }
 
-    fout.write((const char *)&student, sizeof(Student));
+    fout.write(reinterpret_cast<const char *>(&student), sizeof(Student));
 
-    return fout.good();
+    bool success = fout.good();
+    fout.close();
+
+    return success;
 }
 
 bool StudentRepository::update(int roll, const Student &updatedStudent)
 {
     if (updatedStudent.getRoll() != roll)
-    {
         return false;
-    }
 
-    fstream file("Student.dat", ios::binary | ios::in | ios::out);
+    ifstream fin("Student.dat", ios::binary);
 
-    if (!file)
+    if (!fin)
+        return false;
+
+    ofstream fout("Student_temp.dat", ios::binary);
+
+    if (!fout)
     {
+        fin.close();
         return false;
     }
 
     Student s;
+    bool found = false;
 
-    while (file.read((char *)&s, sizeof(s)))
+    while (fin.read(reinterpret_cast<char *>(&s), sizeof(Student)))
     {
         if (s.getRoll() == roll)
         {
-            file.seekp(-static_cast<streamoff>(sizeof(Student)), ios::cur);
-            file.write((const char *)&updatedStudent, sizeof(Student));
-
-            bool success = file.good();
-            file.close();
-
-            return success;
+            fout.write(reinterpret_cast<const char *>(&updatedStudent), sizeof(Student));
+            found = true;
+        }
+        else
+        {
+            fout.write(reinterpret_cast<const char *>(&s), sizeof(Student));
         }
     }
 
-    file.close();
-    return false;
+    bool success = fin.eof() && found && fout.good();
+
+    fin.close();
+    fout.close();
+
+    if (!success)
+    {
+        std::remove("Student_temp.dat");
+        return false;
+    }
+
+    return replaceStudentFile();
 }
 
 bool StudentRepository::remove(int roll)
@@ -131,16 +166,5 @@ bool StudentRepository::remove(int roll)
         return false;
     }
 
-    if (std::remove("Student.dat") != 0)
-    {
-        std::remove("Student_temp.dat");
-        return false;
-    }
-
-    if (std::rename("Student_temp.dat", "Student.dat") != 0)
-    {
-        return false;
-    }
-
-    return true;
+    return replaceStudentFile();
 }

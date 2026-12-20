@@ -1,7 +1,7 @@
 #include "../include/issue.h"
+#include "../include/issue_service.h"
 
 #include <iostream>
-#include <fstream>
 #include <iomanip>
 #include <cstring>
 #include <limits>
@@ -44,7 +44,7 @@ void Issue::header()
          << setw(20) << "Due Date" << endl;
 }
 
-void Issue::display()
+void Issue::display() const
 {
     cout << left
          << setw(10) << issue_id
@@ -65,39 +65,12 @@ void Issue::display()
 
 int issued_book(int id)
 {
-    Issue s1;
-
-    ifstream fin("Issue.dat", ios::binary);
-
-    while (fin.read((char *)&s1, sizeof(s1)))
-    {
-        if (s1.book_id == id && strcmp(s1.date2, "-----") == 0)
-        {
-            fin.close();
-            return 1; // Book already issued
-        }
-    }
-
-    fin.close();
-    return 0; // Book available
+    return IssueService::isBookIssued(id) ? 1 : 0;
 }
 
 int available_book()
 {
-    Book b;
-    ifstream fin("Book.dat", ios::binary);
-
-    while (fin.read((char *)&b, sizeof(b)))
-    {
-        if (!issued_book(b.id))
-        {
-            fin.close();
-            return 1;
-        }
-    }
-
-    fin.close();
-    return 0;
+    return IssueService::hasAvailableBook() ? 1 : 0;
 }
 
 int num(const char *msg, int menu, char *date)
@@ -220,26 +193,7 @@ int validBookUpdate(int currentBook)
 
 int returned_book(int issueid)
 {
-    Issue s1;
-
-    ifstream fin("Issue.dat", ios::binary);
-
-    while (fin.read((char *)&s1, sizeof(s1)))
-    {
-        if (s1.issue_id == issueid)
-        {
-            fin.close();
-
-            if (strcmp(s1.date2, "-----") == 0)
-                return 0; // Not returned yet
-
-            return 1; // Already returned
-        }
-    }
-
-    fin.close();
-
-    return -1; // Issue ID not found
+    return IssueService::getReturnStatus(issueid);
 }
 
 int validDays()
@@ -350,91 +304,36 @@ int fine(char due[], char ret[])
 
 void display(int t3)
 {
-    Issue s1;
-    int found = 0;
+    Issue temp;
 
-    ifstream fin("Issue.dat", ios::binary);
-
-    while (fin.read((char *)&s1, sizeof(s1)))
+    if (IssueService::findIssue(t3, temp))
     {
-        if (s1.issue_id == t3)
-        {
-            cout << "\nRecord Found\n\n";
-            Issue::header();
-            found = 1;
-            s1.display();
-            break;
-        }
+        Issue::header();
+        temp.display();
     }
-
-    if (found == 0)
+    else
     {
-        cout << "\nNo Record Found\n\n";
+        cout << "\nRecord not found!\n";
     }
-
-    fin.close();
 }
 
 int search(int target)
 {
-    Issue s1;
+    Issue temp;
 
-    ifstream fin("Issue.dat", ios::binary);
-
-    while (fin.read((char *)&s1, sizeof(s1)))
-    {
-        if (s1.issue_id == target)
-        {
-            fin.close();
-            return 1;
-        }
-    }
-
-    fin.close();
-
-    return 0;
+    return IssueService::findIssue(target, temp) ? 1 : 0;
 }
 
 void dlt(int trgt)
 {
-    try
+    if (IssueService::deleteIssue(trgt))
     {
-        if (search(trgt) != 1)
-        {
-            throw "ISSUE ID not found!";
-        }
-
-        Issue s1;
-
-        ifstream fin("Issue.dat", ios::binary);
-        ofstream fout("5.dat", ios::binary);
-
-        while (fin.read((char *)&s1, sizeof(s1)))
-        {
-            if (s1.issue_id != trgt)
-            {
-                fout.write((char *)&s1, sizeof(s1));
-            }
-        }
-
-        fin.close();
-        fout.close();
-
-        Issue::header();
-        ifstream fin1("5.dat", ios::binary);
-        while (fin1.read((char *)&s1, sizeof(s1)))
-        {
-            s1.display();
-        }
-        fin1.close();
-
-        remove("Issue.dat");
-        rename("5.dat", "Issue.dat");
+        cout << "\nRecord deleted successfully!\n";
+        displayAllIssue();
     }
-
-    catch (const char *e)
+    else
     {
-        cout << "ERROR : " << e << endl;
+        cout << "\nERROR: Record could not be deleted!\n";
     }
 }
 
@@ -442,25 +341,12 @@ void update(int t1)
 {
     try
     {
-        if (!search(t1))
+        Issue s1;
+
+        if (!IssueService::findIssue(t1, s1))
             throw "ISSUE ID not found!";
 
-        Issue s1;
-        int currentBook = 0;
-
-        // Find the current book ID of this issue
-        ifstream fin("Issue.dat", ios::binary);
-
-        while (fin.read((char *)&s1, sizeof(s1)))
-        {
-            if (s1.issue_id == t1)
-            {
-                currentBook = s1.book_id;
-                break;
-            }
-        }
-
-        fin.close();
+        int currentBook = s1.getBookId();
 
         int nname = validStudent();
         int bname = validBookUpdate(currentBook);
@@ -470,45 +356,35 @@ void update(int t1)
 
         int n = validDays();
 
-        ifstream fin2("Issue.dat", ios::binary);
-        ofstream fout("6.dat", ios::binary);
+        char returnDate[30];
+        char dueDate[30];
 
-        while (fin2.read((char *)&s1, sizeof(s1)))
-        {
-            if (s1.issue_id == t1)
-            {
-                s1.student_id = nname;
-                s1.book_id = bname;
-                strcpy(s1.date, a);
-                s1.days = n;
+        strcpy(returnDate, "-----");
+        calculateDueDate(a, n, dueDate);
 
-                calculateDueDate(a, n, s1.date3);
+        Issue updatedIssue(
+            t1,
+            nname,
+            bname,
+            a,
+            n,
+            returnDate,
+            dueDate
+        );
 
-                // Since issue details changed, mark as not returned
-                strcpy(s1.date2, "-----");
+        if (!IssueService::updateIssue(t1, updatedIssue))
+            throw "Record could not be updated!";
 
-                cout << "\nRecord Updated Successfully.\n";
-            }
-
-            fout.write((char *)&s1, sizeof(s1));
-        }
-
-        fin2.close();
-        fout.close();
+        cout << "\nRecord Updated Successfully.\n";
 
         Issue::header();
 
-        ifstream fin3("6.dat", ios::binary);
+        vector<Issue> issues = IssueService::getAllIssues();
 
-        while (fin3.read((char *)&s1, sizeof(s1)))
+        for (const Issue &issue : issues)
         {
-            s1.display();
+            issue.display();
         }
-
-        fin3.close();
-
-        remove("Issue.dat");
-        rename("6.dat", "Issue.dat");
     }
     catch (const char *e)
     {
@@ -520,86 +396,64 @@ void update_book(int t4)
 {
     try
     {
-        int status = returned_book(t4);
+        Issue s1;
 
-        if (status == -1)
+        if (!IssueService::findIssue(t4, s1))
             throw "ISSUE ID not found!";
 
-        if (status == 1)
+        if (IssueService::getReturnStatus(t4) == 1)
             throw "Book has already been returned!";
 
-        Issue s1;
         char rdate[30];
-
-        ifstream fin("Issue.dat", ios::binary);
-        ofstream fout("8.dat", ios::binary);
 
         num("Enter RETURN DATE (dd/mm/yyyy) : ", 2, rdate);
 
-        while (fin.read((char *)&s1, sizeof(s1)))
+        if (compareDate(rdate, const_cast<char *>(s1.getIssueDate())) == -1)
+            throw "Return date cannot be before Issue date!";
+
+        int late = fine(
+            const_cast<char *>(s1.getDuedate()),
+            rdate
+        );
+
+        Issue updatedIssue(
+            s1.getIssueId(),
+            s1.getStudentId(),
+            s1.getBookId(),
+            const_cast<char *>(s1.getIssueDate()),
+            s1.getDays(),
+            rdate,
+            const_cast<char *>(s1.getDuedate())
+        );
+
+        if (!IssueService::updateIssue(t4, updatedIssue))
+            throw "Book return could not be updated!";
+
+        cout << "\nBook Returned Successfully\n\n";
+
+        cout << "Issue Date      : " << s1.getIssueDate() << endl;
+        cout << "Due Date        : " << s1.getDuedate() << endl;
+        cout << "Return Date     : " << rdate << endl;
+
+        if (late == 0)
         {
-            if (s1.issue_id == t4)
-            {
-                if (compareDate(rdate, s1.date) == -1)
-                {
-                    fin.close();
-                    fout.close();
-                    remove("8.dat");
-                    throw "Return date cannot be before Issue date!";
-                }
-
-                break;
-            }
+            cout << "Status          : Returned On Time" << endl;
         }
-
-        fin.clear();
-        fin.seekg(0, ios::beg);
-
-        while (fin.read((char *)&s1, sizeof(s1)))
+        else
         {
-            if (s1.issue_id == t4)
-            {
-                strcpy(s1.date2, rdate);
-
-                int late = fine(s1.date3, rdate);
-
-                cout << "\nBook Returned Successfully\n\n";
-
-                cout << "Issue Date      : " << s1.date << endl;
-                cout << "Due Date        : " << s1.date3 << endl;
-                cout << "Return Date     : " << rdate << endl;
-
-                if (late == 0)
-                {
-                    cout << "Status          : Returned On Time" << endl;
-                }
-                else
-                {
-                    cout << "Late By         : " << late << " day(s)" << endl;
-                    cout << "Fine            : Rs. " << late * 100 << endl;
-                }
-            }
-
-            fout.write((char *)&s1, sizeof(s1));
+            cout << "Late By         : " << late << " day(s)" << endl;
+            cout << "Fine            : Rs. " << late * 100 << endl;
         }
-
-        fin.close();
-        fout.close();
 
         Issue::header();
-        ifstream fin2("8.dat", ios::binary);
 
-        while (fin2.read((char *)&s1, sizeof(s1)))
+        vector<Issue> issues = IssueService::getAllIssues();
+
+        for (const Issue &issue : issues)
         {
-            s1.display();
+            issue.display();
         }
-
-        fin2.close();
-
-        remove("Issue.dat");
-        rename("8.dat", "Issue.dat");
     }
-
     catch (const char *e)
     {
         cout << "ERROR : " << e << endl;
@@ -608,8 +462,6 @@ void update_book(int t4)
 
 void insert(int t2)
 {
-    Issue s1;
-
     try
     {
         if (search(t2))
@@ -631,34 +483,22 @@ void insert(int t2)
 
         cout << "\nDUE DATE : " << due << endl;
 
-        Issue ns(t2, s, b, d, da, rda, due);
+        Issue newIssue(t2, s, b, d, da, rda, due);
 
-        ifstream fin("Issue.dat", ios::binary);
-        ofstream fout("7.dat", ios::binary);
-
-        while (fin.read((char *)&s1, sizeof(s1)))
-            fout.write((char *)&s1, sizeof(s1));
-
-        fout.write((char *)&ns, sizeof(ns));
-
-        fin.close();
-        fout.close();
+        if (!IssueService::addIssue(newIssue))
+            throw "Issue record could not be inserted!";
 
         cout << "\nRecord Inserted Successfully!\n";
 
         Issue::header();
 
-        ifstream fin2("7.dat", ios::binary);
+        vector<Issue> issues = IssueService::getAllIssues();
 
-        while (fin2.read((char *)&s1, sizeof(s1)))
-            s1.display();
-
-        fin2.close();
-
-        remove("Issue.dat");
-        rename("7.dat", "Issue.dat");
+        for (const Issue &issue : issues)
+        {
+            issue.display();
+        }
     }
-
     catch (const char *e)
     {
         cout << "ERROR : " << e << endl;
@@ -710,78 +550,68 @@ void pause()
 
 void displayAllIssue()
 {
-    Issue i;
-    ifstream fin("Issue.dat", ios::binary);
+    vector<Issue> issues = IssueService::getAllIssues();
 
-    int found = 0;
-
-    while (fin.read((char *)&i, sizeof(i)))
-    {
-        if (found == 0)
-        {
-            Issue::header();
-            found = 1;
-        }
-
-        i.display();
-    }
-
-    if (found == 0)
+    if (issues.empty())
     {
         cout << "\nNo issue records found.\n";
+        return;
     }
 
-    fin.close();
+    Issue::header();
+
+    for (const Issue &issue : issues)
+    {
+        issue.display();
+    }
 }
 
 void displayIssuedBooks()
 {
-    Issue i;
-    ifstream fin("Issue.dat", ios::binary);
+    vector<Issue> issues = IssueService::getAllIssues();
 
     int found = 0;
 
     cout << "\nCURRENTLY ISSUED BOOKS\n\n";
-    Issue::header();
 
-    while (fin.read((char *)&i, sizeof(i)))
+    for (const Issue &issue : issues)
     {
-        if (strcmp(i.date2, "-----") == 0)
+        if (strcmp(issue.getReturnDate(), "-----") == 0)
         {
+            if (found == 0)
+                Issue::header();
+
             found = 1;
-            i.display();
+            issue.display();
         }
     }
 
     if (!found)
         cout << "\nNo books are currently issued.\n";
-
-    fin.close();
 }
 
 void displayReturnedBooks()
 {
-    Issue i;
-    ifstream fin("Issue.dat", ios::binary);
+    vector<Issue> issues = IssueService::getAllIssues();
 
     int found = 0;
 
     cout << "\nRETURNED BOOKS\n\n";
-    Issue::header();
 
-    while (fin.read((char *)&i, sizeof(i)))
+    for (const Issue &issue : issues)
     {
-        if (strcmp(i.date2, "-----") != 0)
+        if (strcmp(issue.getReturnDate(), "-----") != 0)
         {
+            if (found == 0)
+                Issue::header();
+
             found = 1;
-            i.display();
+            issue.display();
         }
     }
 
     if (!found)
         cout << "\nNo returned books found.\n";
-
-    fin.close();
 }
 
 void issue_menu()

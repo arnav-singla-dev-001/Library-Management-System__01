@@ -15,7 +15,42 @@ public:
     Issue(int ii, int si, int bi, char d[], int da, char rda[], char dda[]);
 
     static void header();
-    void display();
+    void display() const;
+
+    int getIssueId() const
+    {
+        return issue_id;
+    }
+
+    int getStudentId() const
+    {
+        return student_id;
+    }
+
+    int getBookId() const
+    {
+        return book_id;
+    }
+
+    int getDays() const
+    {
+        return days;
+    }
+
+    const char *getIssueDate() const
+    {
+        return date;
+    }
+
+    const char *getReturnDate() const
+    {
+        return date2;
+    }
+
+    const char *getDuedate() const
+    {
+        return date3;
+    }
 
     friend void display(int t3);
     friend int search(int target);

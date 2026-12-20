@@ -1,5 +1,6 @@
 #include "../include/book_service.h"
 #include "../include/book_repository.h"
+#include "../include/issue_repository.h"
 
 using namespace std;
 
@@ -35,6 +36,9 @@ bool BookService::updateBook(int id, const Book &updatedBook)
 bool BookService::deleteBook(int id)
 {
     if (id <= 0)
+        return false;
+
+    if (IssueRepository::isBookIssued(id))
         return false;
 
     return BookRepository::remove(id);

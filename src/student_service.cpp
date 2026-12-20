@@ -1,5 +1,7 @@
 #include "../include/student_service.h"
 #include "../include/student_repository.h"
+#include "../include/issue_repository.h"
+#include <cstring>
 
 using namespace std;
 
@@ -36,6 +38,17 @@ bool StudentService::deleteStudent(int roll)
 {
     if (roll <= 0)
         return false;
+
+    std::vector<Issue> issues = IssueRepository::getAll();
+
+    for (const Issue &issue : issues)
+    {
+        if (issue.getStudentId() == roll &&
+            strcmp(issue.getReturnDate(), "-----") == 0)
+        {
+            return false;
+        }
+    }
 
     return StudentRepository::remove(roll);
 }
